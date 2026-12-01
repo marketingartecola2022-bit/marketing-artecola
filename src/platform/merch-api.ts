@@ -1,7 +1,7 @@
 // Conecta las pantallas originales del inventario (que llaman a /api/inventory y /api/requests)
 // con Supabase. Las reglas críticas (sin negativos, idempotencia, entrega única) viven en la base.
 import {supabase} from './supabase';
-const IMPORT_NOTE='Posit: Configuración indica 100; el ingreso registrado y Resumen indican 200. Se importaron 200 según el movimiento original. Las filas 22 y 23 no tienen artículo ni cantidad y no se importaron. Los nombres se conservaron como figuran en el Excel. Categorías y sala son propuestas editables.';
+const IMPORT_NOTE='El inventario arranca el 1 de diciembre de 2026 con los 12 artículos en cero. El conteo físico de ese día se registra como ingreso de cada artículo; desde ahí, cada entrega y reposición queda en el historial. Categorías y sala son editables.';
 const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
 const fail=(e:any,status=400)=>json({error:String(e?.message||e||'No se pudo completar la operación.')},status);
 const nameKey=(v:string)=>v.normalize('NFC').toLocaleLowerCase('es').trim();
@@ -18,7 +18,7 @@ async function getInventory(){
  for(const r of [items,moves,locations,people,auditRows])if(r.error)throw r.error;
  const mv=(moves.data||[]).map((m:any)=>({...m,item_name:m.merch_items?.name,code:m.merch_items?.code}));
  const rows=(items.data||[]).map((i:any)=>{const ms=mv.filter(m=>m.item_id===i.id);return {...i,stock:ms.reduce((a,m)=>a+m.delta,0),incoming:ms.filter(m=>m.delta>0).reduce((a,m)=>a+m.quantity,0),outgoing:ms.filter(m=>m.delta<0).reduce((a,m)=>a+m.quantity,0)};});
- return {items:rows,movements:mv,locations:(locations.data||[]).map((l:any)=>({...l,x:+l.x,y:+l.y,width:+l.width,depth:+l.depth})),people:people.data,audit:auditRows.data,user:{name:await email()},importNote:IMPORT_NOTE,source:'INVENTARIO MARKETING 2026 FINAL.xlsx'};
+ return {items:rows,movements:mv,locations:(locations.data||[]).map((l:any)=>({...l,x:+l.x,y:+l.y,width:+l.width,depth:+l.depth})),people:people.data,audit:auditRows.data,user:{name:await email()},importNote:IMPORT_NOTE,source:'Inventario Marketing Artecola · desde el 1 dic 2026'};
 }
 async function postInventory(b:any){
  if(b.action==='movement'){const {error}=await supabase.rpc('merch_register_movement',{p_id:b.requestId,p_item:b.itemId,p_type:b.type,p_qty:b.quantity,p_occurred:b.occurredAt,p_person:b.person,p_business:b.business,p_reason:b.reason,p_notes:b.notes||''});if(error)return fail(error,409);return json({ok:true});}
