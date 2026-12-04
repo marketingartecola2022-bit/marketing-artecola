@@ -1,11 +1,13 @@
 import {useEffect,useMemo,useState} from 'react';
-import {LayoutDashboard,Users,Gift,Package,History,ClipboardList,Map,Settings2,FolderOpen,ScanLine,Receipt,ChevronRight,Menu,X,Globe,Search,Download,Plus,Save,AlertTriangle,UserRound,ShieldCheck,ArrowRight,Info,Megaphone} from 'lucide-react';
+import {LayoutDashboard,Users,Gift,Package,History,ClipboardList,Map,Settings2,FolderOpen,ScanLine,Receipt,Calculator,ChevronRight,Menu,X,Globe,Search,Download,Plus,Save,AlertTriangle,UserRound,ShieldCheck,ArrowRight,Info,Megaphone} from 'lucide-react';
 import PeruTheme from '../app/peru-theme';
 import InventoryApp from '../app/inventory-app';
 import {useAuth,go} from './App';
 import AuthPage from './auth';
 import {supabase,errText} from './supabase';
 import {MaterialAdmin} from './material';
+import RoiProjects from './roi';
+import {supabaseRoiStore} from './roi-store';
 import {num,fmt,dateKey,csv} from './util';
 
 const VOUCHERS_ADMIN_URL='https://tnickbryan2-prog.github.io/AfixAgencia/vouchers/admin.html';
@@ -14,6 +16,7 @@ const NAV=[
  {group:'GENERAL',items:[['inicio','Inicio',LayoutDashboard]]},
  {group:'CAPTACIÓN',items:[['leads','Leads',Users],['ruleta','Ruleta y campañas',Gift]]},
  {group:'MERCH',items:[['merch','Inventario de merch',Package]]},
+ {group:'FINANZAS',items:[['roi','ROI de proyectos',Calculator]]},
  {group:'CONTENIDO',items:[['material','Material de apoyo',FolderOpen]]},
  {group:'REPORTES',items:[['vouchers','Vouchers Sodimac',Receipt],['sos','Share of shelf',ScanLine]]},
  {group:'ACCESOS',items:[['usuarios','Usuarios Artecola',UserRound]]}] as const;
@@ -33,7 +36,7 @@ export default function AdminApp({section,sub}:{section:string;sub?:string}){
    {k==='merch'&&section==='merch'&&<div className="subnav">{MERCH_SUB.map(([s,st])=><button key={s} className={merchPage===s?'active':''} onClick={()=>go('/admin/merch/'+s)}>{st}</button>)}</div>}</div>)}</nav></div>)}</div>
   <div className="sidebar-bottom"><a className="admin-access" href="#/"><Globe size={16}/>Ver portal público</a><div className="account"><span className="avatar">NT</span><div>Administrador<small>{session.user.email}</small></div></div><button className="admin-logout" onClick={()=>supabase.auth.signOut().then(()=>go('/'))}>Cerrar sesión</button></div></aside>
  <div className="main-wrap"><header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMobile(!mobile)} aria-label="Abrir menú" aria-expanded={mobile} aria-controls="admin-navigation"><Menu size={21}/></button><div className="breadcrumb">Marketing Artecola <ChevronRight size={14}/><span>{LABELS[section]||'Inicio'}{section==='merch'?' · '+(MERCH_SUB.find(m=>m[0]===merchPage)?.[1]||''):''}</span></div><div className="top-right"><PeruTheme/><span className="today">{new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date())}</span></div></header>
- <main>{section==='merch'?<InventoryApp embedded page={merchPage} onNavigate={p=>go('/admin/merch/'+p)}/>:section==='leads'?<Leads/>:section==='ruleta'?<RuletaAdmin/>:section==='material'?<MaterialAdmin/>:section==='usuarios'?<UsersAdmin/>:section==='vouchers'?<Vouchers/>:section==='sos'?<Soon/>:<Home/>}
+ <main>{section==='merch'?<InventoryApp embedded page={merchPage} onNavigate={p=>go('/admin/merch/'+p)}/>:section==='leads'?<Leads/>:section==='ruleta'?<RuletaAdmin/>:section==='roi'?<RoiProjects store={supabaseRoiStore}/>:section==='material'?<MaterialAdmin/>:section==='usuarios'?<UsersAdmin/>:section==='vouchers'?<Vouchers/>:section==='sos'?<Soon/>:<Home/>}
  {section!=='merch'&&<footer className="footer"><span>Artecola Perú <i/> Marketing Artecola</span><span><span className="live-dot"/>Datos en tiempo real</span></footer>}</main></div>
  <nav className="mobile-bottom-nav" aria-label="Navegación principal">{[['inicio','Inicio',LayoutDashboard],['leads','Leads',Users],['merch','Merch',Package],['material','Material',FolderOpen]].map(([k,l,Icon]:any)=><button key={k} aria-current={section===k?'page':undefined} onClick={()=>go('/admin/'+k)}><Icon size={21}/><span>{l}</span></button>)}<button aria-label="Más opciones" aria-expanded={mobile} onClick={()=>setMobile(!mobile)}><Menu size={21}/><span>Más</span></button></nav></div>;
 }
@@ -58,7 +61,7 @@ function Home(){
   setD({leads:leads.count,week:leadsWeek.data!.length,today:leadsWeek.data!.filter((l:any)=>dateKey(l.created_at)===today).length,recent:recent.data,prizes:spins.count,pending:pending.count,pendingRows:pendingRows.data,low:(catalog.data as any[]).filter(i=>i.status!=='Disponible'),stock:(catalog.data as any[]).reduce((a,i)=>a+i.stock,0),materials:materials.count,users:users.count});
  }catch(e:any){setError(errText(e));}})();},[]);
  const one=(x:any)=>Array.isArray(x)?x[0]:x;
- return <><Heading eyebrow="PLATAFORMA PRINCIPAL" title="Marketing Artecola" text="Leads, merch, material y reportes de tus activaciones en una sola vista."><button className="button secondary" onClick={()=>go('/admin/leads')}><Users size={16}/>Ver leads</button><button className="button primary" onClick={()=>go('/admin/merch/requests')}><ClipboardList size={16}/>Atender solicitudes</button></Heading>
+ return <><Heading eyebrow="PLATAFORMA PRINCIPAL" title="Marketing Artecola" text="Leads, merch, material y reportes de tus activaciones en una sola vista."><button className="button secondary" onClick={()=>go('/admin/roi')}><Calculator size={16}/>Revisa tu ROI aquí</button><button className="button secondary" onClick={()=>go('/admin/leads')}><Users size={16}/>Ver leads</button><button className="button primary" onClick={()=>go('/admin/merch/requests')}><ClipboardList size={16}/>Atender solicitudes</button></Heading>
  {error&&<div className="error-banner" role="alert"><AlertTriangle size={18}/>{error}</div>}
  {!d?<div className="loading-grid">{[1,2,3,4,5,6].map(n=><div className="skeleton" key={n}/>)}</div>:<>
  <div className="kpi-grid">{[[Users,'Leads registrados',num(d.leads),`${num(d.week)} esta semana · ${num(d.today)} hoy`,'teal'],[Gift,'Premios entregados',num(d.prizes),'Giros con premio en la ruleta','blue'],[ClipboardList,'Solicitudes de merch',num(d.pending),'Pendientes de atención','purple'],[AlertTriangle,'Merch por reponer',num(d.low.length),`${num(d.stock)} unidades en almacén`,'orange']].map(([Icon,l,v,n,c]:any)=><div className={'kpi '+c} key={l}><div className="kpi-top"><span>{l}</span><span className="kpi-icon"><Icon size={19}/></span></div><strong>{v}</strong><small>{n}</small></div>)}</div>

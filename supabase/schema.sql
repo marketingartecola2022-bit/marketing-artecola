@@ -358,3 +358,31 @@ insert into public.prizes(campaign_id,name,color,weight,stock,is_prize,sort)
 select c.id,v.name,v.color,v.weight,v.stock,v.is_prize,v.sort from c, (values
  ('Lapicero Afix','#74119e',5,0,true,0),('Afix 2 oz gris','#143852',2,0,true,1),('Afix 2 oz dorado','#e49340',2,0,true,2),
  ('Afix 2 oz azul','#4d7dba',2,0,true,3),('Sigue participando','#c93f3f',4,null,false,4)) as v(name,color,weight,stock,is_prize,sort);
+
+-- ---------- ROI de proyectos (solo administradores) ----------
+create table public.roi_projects (
+  id uuid primary key default gen_random_uuid(),
+  client text not null check (length(client) between 1 and 80),
+  name text not null check (length(name) between 1 and 120),
+  status text not null default 'Propuesta' check (status in ('Propuesta','Aprobado','En curso','Cerrado')),
+  start_month text not null check (start_month ~ '^\d{4}-\d{2}$'),            -- mes 0 (inversión)
+  mcl_pct numeric not null default 40 check (mcl_pct between 0 and 100),     -- % de MCL sobre ventas
+  annual_rate numeric not null default 12 check (annual_rate between 0 and 100),
+  investments jsonb not null default '[]'::jsonb check (jsonb_typeof(investments) = 'array'),  -- [{concept, amount, month}] sin IGV
+  months jsonb not null default '[]'::jsonb check (jsonb_typeof(months) = 'array' and jsonb_array_length(months) <= 36), -- [{sales_plan, sales_real, mcl_override, opex}]
+  notes text not null default '' check (length(notes) <= 1000),
+  version int not null default 1,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+alter table public.roi_projects enable row level security;
+create policy "admin todo roi" on public.roi_projects for all to authenticated using (public.is_admin()) with check (public.is_admin());
+
+insert into public.roi_projects (client, name, status, start_month, mcl_pct, investments, months, notes) values
+ ('Sodimac', 'Mueble de cabeceras + acción web', 'Propuesta', '2026-12', 40,
+  '[{"concept":"Mueble para las cabeceras","amount":10230,"month":0},{"concept":"Acción de Marketing productos web Sodimac","amount":5000,"month":0}]',
+  '[{"sales_plan":28532,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":11413,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":11413,"sales_real":null,"mcl_override":null,"opex":null}]',
+  'Primer empuje en el mes 1 y pedidos mensuales desde el mes 2. Montos sin IGV.'),
+ ('Representaciones Martin', 'Proyecto piloto (por definir)', 'Propuesta', '2026-12', 40,
+  '[{"concept":"","amount":0,"month":0}]',
+  '[{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null}]',
+  'Completar inversión y ventas incrementales esperadas.');
