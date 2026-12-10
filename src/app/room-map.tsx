@@ -29,6 +29,6 @@ export default function RoomMap({zones,selected,onSelect,items,flat=false,compac
    </g>;
   })}</g>
   <text x={p(10,21.7)[0]} y={p(10,21.7)[1]+18} textAnchor="middle" fill="#57727a" fontSize="12" fontWeight="600">ACCESO / DESPACHO</text>
-  {!compact&&<><text x={flat?290:645} y={flat?38:370} textAnchor="middle" fill="#7b9299" fontSize="12" transform={flat?'':`rotate(-27 645 370)`}>20 metros</text><text x={flat?35:185} y={flat?280:370} textAnchor="middle" fill="#7b9299" fontSize="12" transform={flat?'rotate(-90 35 280)':'rotate(27 185 370)'}>20 metros</text></>}
+  {!compact&&<><text x={flat?290:645} y={flat?38:370} textAnchor="middle" fill="#7b9299" fontSize="12" transform={flat?'':`rotate(-27 645 370)`}>20 metros</text><text x={flat?35:128} y={flat?280:329} textAnchor="middle" fill="#7b9299" fontSize="12" transform={flat?'rotate(-90 35 280)':'rotate(27 128 329)'}>20 metros</text></>}
  </svg>;
 }
