@@ -1,3 +1,6 @@
 node_modules
 dist
 .DS_Store
+
+# Datos reales para vistas previas locales (no se suben)
+preview/data/

@@ -386,3 +386,29 @@ insert into public.roi_projects (client, name, status, start_month, mcl_pct, inv
   '[{"concept":"","amount":0,"month":0}]',
   '[{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null},{"sales_plan":null,"sales_real":null,"mcl_override":null,"opex":null}]',
   'Completar inversión y ventas incrementales esperadas.');
+
+-- =====================================================================
+-- Marketing 360 · reportes consolidados (vouchers semanales, clientes clave B2C)
+-- Cada carga es una foto inmutable con cifras agregadas: nunca datos personales de clientes finales.
+-- La carga la hace el reporte de los lunes (vouchers) y la importación de la hoja de cada cliente.
+-- =====================================================================
+create table if not exists public.report_snapshots(
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('vouchers_semanal','cliente_clave')),
+  subject text not null,                 -- 'Afix PVC · Sodimac' / 'Representaciones Martin'
+  period_start date,
+  period_end date,
+  data jsonb not null,
+  source text not null default '',
+  created_by text default public.jwt_email(),
+  created_at timestamptz not null default now(),
+  unique(kind,subject,period_end)        -- una foto por periodo; reintentos no duplican
+);
+create index if not exists report_snapshots_lookup on public.report_snapshots(kind,subject,period_end desc);
+alter table public.report_snapshots enable row level security;
+drop policy if exists report_snapshots_admin_read on public.report_snapshots;
+create policy report_snapshots_admin_read on public.report_snapshots for select to authenticated using (public.is_admin());
+drop policy if exists report_snapshots_admin_insert on public.report_snapshots;
+create policy report_snapshots_admin_insert on public.report_snapshots for insert to authenticated with check (public.is_admin());
+-- Sin update ni delete desde la plataforma: una foto equivocada solo se corrige con service role.
+revoke update, delete on public.report_snapshots from anon, authenticated;

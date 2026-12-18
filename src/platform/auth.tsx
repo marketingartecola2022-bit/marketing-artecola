@@ -26,7 +26,7 @@ export default function AuthPage(){
  if(sent)return <section className="panel request-success" role="status"><Mail size={46}/><h2>Revisa tu correo</h2><p>{sent}</p><p className="muted">Si no lo ves en unos minutos, revisa la carpeta de spam.</p><button className="button primary" onClick={()=>{setSent('');setMode('login');}}>Volver a ingresar</button></section>;
  return <div className="auth-wrap"><section className="panel auth-card">
   <div className="login-kicker"><LockKeyhole size={15}/>EQUIPO ARTECOLA</div>
-  <h1>{mode==='login'?'Ingresa a Marketing Artecola':mode==='signup'?'Crea tu cuenta':'Recupera tu contraseña'}</h1>
+  <h1>{mode==='login'?'Ingresa a Marketing 360':mode==='signup'?'Crea tu cuenta':'Recupera tu contraseña'}</h1>
   <p className="auth-sub">{mode==='reset'?'Te enviaremos un enlace a tu correo corporativo.':`Solo con correo ${ARTECOLA_DOMAIN}. Con tu cuenta puedes solicitar merch y descargar material de apoyo.`}</p>
   <div className="segmented auth-tabs"><button type="button" className={mode==='login'?'active':''} onClick={()=>{setMode('login');setError('');}}>Ingresar</button><button type="button" className={mode==='signup'?'active':''} onClick={()=>{setMode('signup');setError('');}}>Crear cuenta</button></div>
   <form onSubmit={submit} className="public-fields auth-fields">

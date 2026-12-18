@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {LayoutDashboard,Users,Gift,Package,History,ClipboardList,Map,Settings2,FolderOpen,ScanLine,Receipt,Calculator,ChevronRight,Menu,X,Globe,Search,Download,Plus,Save,AlertTriangle,UserRound,ShieldCheck,ArrowRight,Info,Megaphone} from 'lucide-react';
+import {LayoutDashboard,Users,Gift,Package,History,ClipboardList,Map,Settings2,FolderOpen,ScanLine,Receipt,Calculator,ChevronRight,Menu,X,Globe,Search,Download,Plus,Save,AlertTriangle,UserRound,ShieldCheck,ArrowRight,Info,Megaphone,Building2} from 'lucide-react';
 import PeruTheme from '../app/peru-theme';
 import InventoryApp from '../app/inventory-app';
 import {useAuth,go} from './App';
@@ -9,16 +9,18 @@ import {MaterialAdmin} from './material';
 import RoiProjects from './roi';
 import {supabaseRoiStore} from './roi-store';
 import {num,fmt,dateKey,csv} from './util';
+import VouchersReport,{weekStats} from './vouchers-report';
+import KeyAccounts,{accountStats} from './key-accounts';
+import {reportsStore} from './reports-store';
 
-const VOUCHERS_ADMIN_URL='https://tnickbryan2-prog.github.io/AfixAgencia/vouchers/admin.html';
 const MERCH_SUB=[['dashboard','Vista de inventario',LayoutDashboard],['inventory','Artículos',Package],['movements','Movimientos',History],['requests','Solicitudes',ClipboardList],['room','Sala interactiva',Map],['settings','Configuración',Settings2]] as const;
 const NAV=[
- {group:'GENERAL',items:[['inicio','Inicio',LayoutDashboard]]},
- {group:'CAPTACIÓN',items:[['leads','Leads',Users],['ruleta','Ruleta y campañas',Gift]]},
+ {group:'GENERAL',items:[['inicio','Resumen 360',LayoutDashboard]]},
+ {group:'ACTIVACIONES',items:[['vouchers','Vouchers Sodimac',Receipt],['leads','Leads',Users],['ruleta','Ruleta y campañas',Gift]]},
+ {group:'CLIENTES CLAVE B2C',items:[['clientes','Madera y construcción',Building2]]},
+ {group:'TRADE MARKETING',items:[['sos','Share of shelf',ScanLine],['material','Material de apoyo',FolderOpen]]},
  {group:'MERCH',items:[['merch','Inventario de merch',Package]]},
  {group:'FINANZAS',items:[['roi','ROI de proyectos',Calculator]]},
- {group:'CONTENIDO',items:[['material','Material de apoyo',FolderOpen]]},
- {group:'REPORTES',items:[['vouchers','Vouchers Sodimac',Receipt],['sos','Share of shelf',ScanLine]]},
  {group:'ACCESOS',items:[['usuarios','Usuarios Artecola',UserRound]]}] as const;
 const LABELS:Record<string,string>=Object.fromEntries(NAV.flatMap(g=>g.items.map(i=>[i[0],i[1]])));
 
@@ -31,14 +33,14 @@ export default function AdminApp({section,sub}:{section:string;sub?:string}){
  const merchPage=sub||'dashboard';
  return <div className="app-shell admin-shell">{mobile&&<button className="mobile-scrim" aria-label="Cerrar menú" onClick={()=>setMobile(false)}/>}
  <aside id="admin-navigation" className={'sidebar admin-nav '+(mobile?'is-open':'')}><button className="sidebar-close icon-button" aria-label="Cerrar menú" onClick={()=>setMobile(false)}><X size={23}/></button>
-  <div className="brand"><img src="artecola-logo.png" alt="Artecola" width="709" height="208"/><small>MARKETING · PERÚ</small></div>
+  <div className="brand"><img src="artecola-logo.png" alt="Artecola" width="709" height="208"/><small>MARKETING 360 · PERÚ</small></div>
   <div className="nav-scroll">{NAV.map(g=><div key={g.group}><div className="nav-label">{g.group}</div><nav>{g.items.map(([k,t,Icon])=><div key={k}><button className={section===k?'active':''} onClick={()=>go('/admin/'+k)}><Icon size={18}/><span>{t}</span></button>
    {k==='merch'&&section==='merch'&&<div className="subnav">{MERCH_SUB.map(([s,st])=><button key={s} className={merchPage===s?'active':''} onClick={()=>go('/admin/merch/'+s)}>{st}</button>)}</div>}</div>)}</nav></div>)}</div>
   <div className="sidebar-bottom"><a className="admin-access" href="#/"><Globe size={16}/>Ver portal público</a><div className="account"><span className="avatar">NT</span><div>Administrador<small>{session.user.email}</small></div></div><button className="admin-logout" onClick={()=>supabase.auth.signOut().then(()=>go('/'))}>Cerrar sesión</button></div></aside>
- <div className="main-wrap"><header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMobile(!mobile)} aria-label="Abrir menú" aria-expanded={mobile} aria-controls="admin-navigation"><Menu size={21}/></button><div className="breadcrumb">Marketing Artecola <ChevronRight size={14}/><span>{LABELS[section]||'Inicio'}{section==='merch'?' · '+(MERCH_SUB.find(m=>m[0]===merchPage)?.[1]||''):''}</span></div><div className="top-right"><PeruTheme/><span className="today">{new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date())}</span></div></header>
- <main>{section==='merch'?<InventoryApp embedded page={merchPage} onNavigate={p=>go('/admin/merch/'+p)}/>:section==='leads'?<Leads/>:section==='ruleta'?<RuletaAdmin/>:section==='roi'?<RoiProjects store={supabaseRoiStore}/>:section==='material'?<MaterialAdmin/>:section==='usuarios'?<UsersAdmin/>:section==='vouchers'?<Vouchers/>:section==='sos'?<Soon/>:<Home/>}
- {section!=='merch'&&<footer className="footer"><span>Artecola Perú <i/> Marketing Artecola</span><span><span className="live-dot"/>Datos en tiempo real</span></footer>}</main></div>
- <nav className="mobile-bottom-nav" aria-label="Navegación principal">{[['inicio','Inicio',LayoutDashboard],['leads','Leads',Users],['merch','Merch',Package],['material','Material',FolderOpen]].map(([k,l,Icon]:any)=><button key={k} aria-current={section===k?'page':undefined} onClick={()=>go('/admin/'+k)}><Icon size={21}/><span>{l}</span></button>)}<button aria-label="Más opciones" aria-expanded={mobile} onClick={()=>setMobile(!mobile)}><Menu size={21}/><span>Más</span></button></nav></div>;
+ <div className="main-wrap"><header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMobile(!mobile)} aria-label="Abrir menú" aria-expanded={mobile} aria-controls="admin-navigation"><Menu size={21}/></button><div className="breadcrumb">Marketing 360 <ChevronRight size={14}/><span>{LABELS[section]||'Inicio'}{section==='merch'?' · '+(MERCH_SUB.find(m=>m[0]===merchPage)?.[1]||''):''}</span></div><div className="top-right"><PeruTheme/><span className="today">{new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date())}</span></div></header>
+ <main>{section==='merch'?<InventoryApp embedded page={merchPage} onNavigate={p=>go('/admin/merch/'+p)}/>:section==='leads'?<Leads/>:section==='ruleta'?<RuletaAdmin/>:section==='roi'?<RoiProjects store={supabaseRoiStore}/>:section==='material'?<MaterialAdmin/>:section==='usuarios'?<UsersAdmin/>:section==='vouchers'?<VouchersReport store={reportsStore}/>:section==='clientes'?<KeyAccounts store={reportsStore}/>:section==='sos'?<Soon/>:<Home/>}
+ {section!=='merch'&&<footer className="footer"><span>Artecola Perú <i/> Marketing 360</span><span><span className="live-dot"/>Datos en tiempo real</span></footer>}</main></div>
+ <nav className="mobile-bottom-nav" aria-label="Navegación principal">{[['inicio','Inicio',LayoutDashboard],['vouchers','Vouchers',Receipt],['clientes','Clientes',Building2],['merch','Merch',Package]].map(([k,l,Icon]:any)=><button key={k} aria-current={section===k?'page':undefined} onClick={()=>go('/admin/'+k)}><Icon size={21}/><span>{l}</span></button>)}<button aria-label="Más opciones" aria-expanded={mobile} onClick={()=>setMobile(!mobile)}><Menu size={21}/><span>Más</span></button></nav></div>;
 }
 
 function Heading({eyebrow,title,text,children}:{eyebrow:string;title:string;text:string;children?:React.ReactNode}){return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{text}</p></div>{children&&<div className="heading-actions">{children}</div>}</div>;}
@@ -61,7 +63,8 @@ function Home(){
   setD({leads:leads.count,week:leadsWeek.data!.length,today:leadsWeek.data!.filter((l:any)=>dateKey(l.created_at)===today).length,recent:recent.data,prizes:spins.count,pending:pending.count,pendingRows:pendingRows.data,low:(catalog.data as any[]).filter(i=>i.status!=='Disponible'),stock:(catalog.data as any[]).reduce((a,i)=>a+i.stock,0),materials:materials.count,users:users.count});
  }catch(e:any){setError(errText(e));}})();},[]);
  const one=(x:any)=>Array.isArray(x)?x[0]:x;
- return <><Heading eyebrow="PLATAFORMA PRINCIPAL" title="Marketing Artecola" text="Leads, merch, material y reportes de tus activaciones en una sola vista."><button className="button secondary" onClick={()=>go('/admin/roi')}><Calculator size={16}/>Revisa tu ROI aquí</button><button className="button secondary" onClick={()=>go('/admin/leads')}><Users size={16}/>Ver leads</button><button className="button primary" onClick={()=>go('/admin/merch/requests')}><ClipboardList size={16}/>Atender solicitudes</button></Heading>
+ return <><Heading eyebrow="PLATAFORMA PRINCIPAL" title="Marketing 360" text="Activaciones, clientes clave, merch, ROI y material de apoyo en una sola vista."><button className="button secondary" onClick={()=>go('/admin/roi')}><Calculator size={16}/>Revisa tu ROI aquí</button><button className="button secondary" onClick={()=>go('/admin/leads')}><Users size={16}/>Ver leads</button><button className="button primary" onClick={()=>go('/admin/merch/requests')}><ClipboardList size={16}/>Atender solicitudes</button></Heading>
+ <Overview/>
  {error&&<div className="error-banner" role="alert"><AlertTriangle size={18}/>{error}</div>}
  {!d?<div className="loading-grid">{[1,2,3,4,5,6].map(n=><div className="skeleton" key={n}/>)}</div>:<>
  <div className="kpi-grid">{[[Users,'Leads registrados',num(d.leads),`${num(d.week)} esta semana · ${num(d.today)} hoy`,'teal'],[Gift,'Premios entregados',num(d.prizes),'Giros con premio en la ruleta','blue'],[ClipboardList,'Solicitudes de merch',num(d.pending),'Pendientes de atención','purple'],[AlertTriangle,'Merch por reponer',num(d.low.length),`${num(d.stock)} unidades en almacén`,'orange']].map(([Icon,l,v,n,c]:any)=><div className={'kpi '+c} key={l}><div className="kpi-top"><span>{l}</span><span className="kpi-icon"><Icon size={19}/></span></div><strong>{v}</strong><small>{n}</small></div>)}</div>
@@ -122,7 +125,16 @@ function UsersAdmin(){
  <div className="table-scroll"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Negocio</th><th>Rol</th><th>Registro</th></tr></thead><tbody>{list.map(r=><tr key={r.id}><td><strong>{r.full_name||'—'}</strong></td><td>{r.email}</td><td><span className="business-tag">{r.business}</span></td><td>{admins.includes(r.email)?<span className="status good"><i/>Administrador</span>:'Usuario'}</td><td>{fmt(r.created_at)}</td></tr>)}</tbody></table>{!list.length&&<div className="empty"><UserRound size={28}/><p>Aún no hay cuentas. Comparte el portal con el equipo.</p></div>}</div></section></>;
 }
 
-function Vouchers(){return <><Heading eyebrow="REPORTES" title="Vouchers Sodimac" text="Activación Afix PVC en Sodimac: vouchers, premios y reporte semanal."/>
- <section className="panel gate"><Receipt size={40}/><h2>Panel actual de vouchers</h2><p>Los vouchers siguen registrándose en su portal actual, sin cambios para las promotoras. La integración a esta plataforma es la fase 3.</p><a className="button primary" href={VOUCHERS_ADMIN_URL} target="_blank" rel="noreferrer">Abrir panel de vouchers <ArrowRight size={16}/></a></section></>;}
 function Soon(){return <><Heading eyebrow="REPORTES" title="Share of shelf" text="Fotos de góndola, % por marca y material POP por tienda."/>
  <section className="panel gate"><ScanLine size={40}/><h2>Próxima fase</h2><p>Aquí llegarán los reportes de góndola enviados desde el portal, con el análisis de Afix vs Oatey y las demás marcas.</p></section></>;}
+
+// Fila 360: lo último de cada reporte consolidado, con acceso directo a su sección.
+function Overview(){
+ const [v,setV]=useState<any>(null),[k,setK]=useState<any>(null);
+ useEffect(()=>{reportsStore.latest('vouchers_semanal').then(s=>s&&setV({...weekStats(s.data),d:s.data})).catch(()=>{});reportsStore.latest('cliente_clave').then(s=>s&&setK({...accountStats(s.data),a:s.data})).catch(()=>{});},[]);
+ const D=(x:string)=>new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(x+'T12:00:00Z'));
+ return <div className="overview-grid">
+  <button className="overview-card" onClick={()=>go('/admin/vouchers')}><span className="ov-icon"><Receipt size={18}/></span><div><small>VOUCHERS SODIMAC · ÚLTIMA SEMANA</small>{v?<><strong>{num(v.total)} vouchers <em className={v.var<0?'negative':'positive'}>{v.var>0?'+':''}{v.var}%</em></strong><p>{D(v.d.semana_inicio)} – {D(v.d.semana_fin)} · {v.zero.length} tiendas sin registros · {num(v.d.total_historico)} acumulados</p></>:<><strong>Sin reporte aún</strong><p>Se llena con el reporte de cada lunes.</p></>}</div><ArrowRight size={16}/></button>
+  <button className="overview-card" onClick={()=>go('/admin/clientes')}><span className="ov-icon"><Building2 size={18}/></span><div><small>CLIENTES CLAVE B2C · {k?k.a.client.toUpperCase():'MADERA Y CONSTRUCCIÓN'}</small>{k?<><strong>{num(k.current)} u. vendidas <em className="muted">{k.a.current_month||''}</em></strong><p>{num(k.stock)} en stock · {k.cover.toFixed(1)} meses de cobertura · {k.quiebre+k.riesgo} SKU por reponer</p></>:<><strong>Sin clientes cargados</strong><p>Carga la hoja de sell-out del cliente.</p></>}</div><ArrowRight size={16}/></button>
+ </div>;
+}

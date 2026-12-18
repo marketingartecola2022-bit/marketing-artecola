@@ -18,7 +18,7 @@ async function getInventory(){
  for(const r of [items,moves,locations,people,auditRows])if(r.error)throw r.error;
  const mv=(moves.data||[]).map((m:any)=>({...m,item_name:m.merch_items?.name,code:m.merch_items?.code}));
  const rows=(items.data||[]).map((i:any)=>{const ms=mv.filter(m=>m.item_id===i.id);return {...i,stock:ms.reduce((a,m)=>a+m.delta,0),incoming:ms.filter(m=>m.delta>0).reduce((a,m)=>a+m.quantity,0),outgoing:ms.filter(m=>m.delta<0).reduce((a,m)=>a+m.quantity,0)};});
- return {items:rows,movements:mv,locations:(locations.data||[]).map((l:any)=>({...l,x:+l.x,y:+l.y,width:+l.width,depth:+l.depth})),people:people.data,audit:auditRows.data,user:{name:await email()},importNote:IMPORT_NOTE,source:'Inventario Marketing Artecola · desde el 1 dic 2026'};
+ return {items:rows,movements:mv,locations:(locations.data||[]).map((l:any)=>({...l,x:+l.x,y:+l.y,width:+l.width,depth:+l.depth})),people:people.data,audit:auditRows.data,user:{name:await email()},importNote:IMPORT_NOTE,source:'Inventario Marketing 360 · desde el 1 dic 2026'};
 }
 async function postInventory(b:any){
  if(b.action==='movement'){const {error}=await supabase.rpc('merch_register_movement',{p_id:b.requestId,p_item:b.itemId,p_type:b.type,p_qty:b.quantity,p_occurred:b.occurredAt,p_person:b.person,p_business:b.business,p_reason:b.reason,p_notes:b.notes||''});if(error)return fail(error,409);return json({ok:true});}

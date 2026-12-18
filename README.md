@@ -1,6 +1,6 @@
-# Marketing Artecola
+# Marketing 360
 
-Plataforma principal de Marketing Artecola Perú.
+Plataforma principal de Marketing 360 Perú.
 
 | Vista | Ruta | Acceso |
 |---|---|---|
