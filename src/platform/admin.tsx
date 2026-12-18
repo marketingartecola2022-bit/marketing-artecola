@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {LayoutDashboard,Users,Gift,Package,History,ClipboardList,Map,Settings2,FolderOpen,ScanLine,Receipt,Calculator,ChevronRight,Menu,X,Globe,Search,Download,Plus,Save,AlertTriangle,UserRound,ShieldCheck,ArrowRight,Info,Megaphone,Building2} from 'lucide-react';
+import {LayoutDashboard,Users,Gift,Package,History,ClipboardList,Map,Settings2,FolderOpen,ScanLine,Receipt,Calculator,ChevronRight,Menu,X,Globe,Search,Download,Plus,Save,AlertTriangle,UserRound,ShieldCheck,ArrowRight,Info,Megaphone,Building2,Palette} from 'lucide-react';
 import PeruTheme from '../app/peru-theme';
 import InventoryApp from '../app/inventory-app';
 import {useAuth,go} from './App';
@@ -12,12 +12,15 @@ import {num,fmt,dateKey,csv} from './util';
 import VouchersReport,{weekStats} from './vouchers-report';
 import KeyAccounts,{accountStats} from './key-accounts';
 import {reportsStore} from './reports-store';
+import AgencyAdmin,{AGENCY_SUB} from './agency-admin';
+import {agencyStore,OPEN} from './agency';
 
 const MERCH_SUB=[['dashboard','Vista de inventario',LayoutDashboard],['inventory','Artículos',Package],['movements','Movimientos',History],['requests','Solicitudes',ClipboardList],['room','Sala interactiva',Map],['settings','Configuración',Settings2]] as const;
 const NAV=[
  {group:'GENERAL',items:[['inicio','Resumen 360',LayoutDashboard]]},
  {group:'ACTIVACIONES',items:[['vouchers','Vouchers Sodimac',Receipt],['leads','Leads',Users],['ruleta','Ruleta y campañas',Gift]]},
  {group:'CLIENTES CLAVE B2C',items:[['clientes','Madera y construcción',Building2]]},
+ {group:'AGENCIA Y COMUNICACIÓN',items:[['agencia','Pedidos de piezas',Palette]]},
  {group:'TRADE MARKETING',items:[['sos','Share of shelf',ScanLine],['material','Material de apoyo',FolderOpen]]},
  {group:'MERCH',items:[['merch','Inventario de merch',Package]]},
  {group:'FINANZAS',items:[['roi','ROI de proyectos',Calculator]]},
@@ -35,12 +38,12 @@ export default function AdminApp({section,sub}:{section:string;sub?:string}){
  <aside id="admin-navigation" className={'sidebar admin-nav '+(mobile?'is-open':'')}><button className="sidebar-close icon-button" aria-label="Cerrar menú" onClick={()=>setMobile(false)}><X size={23}/></button>
   <div className="brand"><img src="artecola-logo.png" alt="Artecola" width="709" height="208"/><small>MARKETING 360 · PERÚ</small></div>
   <div className="nav-scroll">{NAV.map(g=><div key={g.group}><div className="nav-label">{g.group}</div><nav>{g.items.map(([k,t,Icon])=><div key={k}><button className={section===k?'active':''} onClick={()=>go('/admin/'+k)}><Icon size={18}/><span>{t}</span></button>
-   {k==='merch'&&section==='merch'&&<div className="subnav">{MERCH_SUB.map(([s,st])=><button key={s} className={merchPage===s?'active':''} onClick={()=>go('/admin/merch/'+s)}>{st}</button>)}</div>}</div>)}</nav></div>)}</div>
+   {k==='merch'&&section==='merch'&&<div className="subnav">{MERCH_SUB.map(([s,st])=><button key={s} className={merchPage===s?'active':''} onClick={()=>go('/admin/merch/'+s)}>{st}</button>)}</div>}{k==='agencia'&&section==='agencia'&&<div className="subnav">{AGENCY_SUB.map(([s,st])=><button key={s} className={(sub||'tablero')===s?'active':''} onClick={()=>go('/admin/agencia/'+s)}>{st}</button>)}</div>}</div>)}</nav></div>)}</div>
   <div className="sidebar-bottom"><a className="admin-access" href="#/"><Globe size={16}/>Ver portal público</a><div className="account"><span className="avatar">NT</span><div>Administrador<small>{session.user.email}</small></div></div><button className="admin-logout" onClick={()=>supabase.auth.signOut().then(()=>go('/'))}>Cerrar sesión</button></div></aside>
- <div className="main-wrap"><header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMobile(!mobile)} aria-label="Abrir menú" aria-expanded={mobile} aria-controls="admin-navigation"><Menu size={21}/></button><div className="breadcrumb">Marketing 360 <ChevronRight size={14}/><span>{LABELS[section]||'Inicio'}{section==='merch'?' · '+(MERCH_SUB.find(m=>m[0]===merchPage)?.[1]||''):''}</span></div><div className="top-right"><PeruTheme/><span className="today">{new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date())}</span></div></header>
- <main>{section==='merch'?<InventoryApp embedded page={merchPage} onNavigate={p=>go('/admin/merch/'+p)}/>:section==='leads'?<Leads/>:section==='ruleta'?<RuletaAdmin/>:section==='roi'?<RoiProjects store={supabaseRoiStore}/>:section==='material'?<MaterialAdmin/>:section==='usuarios'?<UsersAdmin/>:section==='vouchers'?<VouchersReport store={reportsStore}/>:section==='clientes'?<KeyAccounts store={reportsStore}/>:section==='sos'?<Soon/>:<Home/>}
+ <div className="main-wrap"><header className="topbar"><button className="mobile-menu icon-button" onClick={()=>setMobile(!mobile)} aria-label="Abrir menú" aria-expanded={mobile} aria-controls="admin-navigation"><Menu size={21}/></button><div className="breadcrumb">Marketing 360 <ChevronRight size={14}/><span>{LABELS[section]||'Inicio'}{section==='merch'?' · '+(MERCH_SUB.find(m=>m[0]===merchPage)?.[1]||''):section==='agencia'?' · '+(AGENCY_SUB.find(m=>m[0]===(sub||'tablero'))?.[1]||''):''}</span></div><div className="top-right"><PeruTheme/><span className="today">{new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Lima'}).format(new Date())}</span></div></header>
+ <main>{section==='merch'?<InventoryApp embedded page={merchPage} onNavigate={p=>go('/admin/merch/'+p)}/>:section==='leads'?<Leads/>:section==='ruleta'?<RuletaAdmin/>:section==='roi'?<RoiProjects store={supabaseRoiStore}/>:section==='material'?<MaterialAdmin/>:section==='usuarios'?<UsersAdmin/>:section==='vouchers'?<VouchersReport store={reportsStore}/>:section==='clientes'?<KeyAccounts store={reportsStore}/>:section==='agencia'?<AgencyAdmin store={agencyStore} page={sub||'tablero'}/>:section==='sos'?<Soon/>:<Home/>}
  {section!=='merch'&&<footer className="footer"><span>Artecola Perú <i/> Marketing 360</span><span><span className="live-dot"/>Datos en tiempo real</span></footer>}</main></div>
- <nav className="mobile-bottom-nav" aria-label="Navegación principal">{[['inicio','Inicio',LayoutDashboard],['vouchers','Vouchers',Receipt],['clientes','Clientes',Building2],['merch','Merch',Package]].map(([k,l,Icon]:any)=><button key={k} aria-current={section===k?'page':undefined} onClick={()=>go('/admin/'+k)}><Icon size={21}/><span>{l}</span></button>)}<button aria-label="Más opciones" aria-expanded={mobile} onClick={()=>setMobile(!mobile)}><Menu size={21}/><span>Más</span></button></nav></div>;
+ <nav className="mobile-bottom-nav" aria-label="Navegación principal">{[['inicio','Inicio',LayoutDashboard],['vouchers','Vouchers',Receipt],['clientes','Clientes',Building2],['agencia','Piezas',Palette]].map(([k,l,Icon]:any)=><button key={k} aria-current={section===k?'page':undefined} onClick={()=>go('/admin/'+k)}><Icon size={21}/><span>{l}</span></button>)}<button aria-label="Más opciones" aria-expanded={mobile} onClick={()=>setMobile(!mobile)}><Menu size={21}/><span>Más</span></button></nav></div>;
 }
 
 function Heading({eyebrow,title,text,children}:{eyebrow:string;title:string;text:string;children?:React.ReactNode}){return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{text}</p></div>{children&&<div className="heading-actions">{children}</div>}</div>;}
@@ -130,11 +133,12 @@ function Soon(){return <><Heading eyebrow="REPORTES" title="Share of shelf" text
 
 // Fila 360: lo último de cada reporte consolidado, con acceso directo a su sección.
 function Overview(){
- const [v,setV]=useState<any>(null),[k,setK]=useState<any>(null);
- useEffect(()=>{reportsStore.latest('vouchers_semanal').then(s=>s&&setV({...weekStats(s.data),d:s.data})).catch(()=>{});reportsStore.latest('cliente_clave').then(s=>s&&setK({...accountStats(s.data),a:s.data})).catch(()=>{});},[]);
+ const [v,setV]=useState<any>(null),[k,setK]=useState<any>(null),[ag,setAg]=useState<any>(null);
+ useEffect(()=>{reportsStore.latest('vouchers_semanal').then(s=>s&&setV({...weekStats(s.data),d:s.data})).catch(()=>{});reportsStore.latest('cliente_clave').then(s=>s&&setK({...accountStats(s.data),a:s.data})).catch(()=>{});agencyStore.all().then(r=>setAg({open:r.filter(x=>OPEN.includes(x.status)).length,approve:r.filter(x=>x.status==='Por aprobar').length,nuevos:r.filter(x=>x.status==='Recibida').length})).catch(()=>{});},[]);
  const D=(x:string)=>new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(x+'T12:00:00Z'));
  return <div className="overview-grid">
   <button className="overview-card" onClick={()=>go('/admin/vouchers')}><span className="ov-icon"><Receipt size={18}/></span><div><small>VOUCHERS SODIMAC · ÚLTIMA SEMANA</small>{v?<><strong>{num(v.total)} vouchers <em className={v.var<0?'negative':'positive'}>{v.var>0?'+':''}{v.var}%</em></strong><p>{D(v.d.semana_inicio)} – {D(v.d.semana_fin)} · {v.zero.length} tiendas sin registros · {num(v.d.total_historico)} acumulados</p></>:<><strong>Sin reporte aún</strong><p>Se llena con el reporte de cada lunes.</p></>}</div><ArrowRight size={16}/></button>
   <button className="overview-card" onClick={()=>go('/admin/clientes')}><span className="ov-icon"><Building2 size={18}/></span><div><small>CLIENTES CLAVE B2C · {k?k.a.client.toUpperCase():'MADERA Y CONSTRUCCIÓN'}</small>{k?<><strong>{num(k.current)} u. vendidas <em className="muted">{k.a.current_month||''}</em></strong><p>{num(k.stock)} en stock · {k.cover.toFixed(1)} meses de cobertura · {k.quiebre+k.riesgo} SKU por reponer</p></>:<><strong>Sin clientes cargados</strong><p>Carga la hoja de sell-out del cliente.</p></>}</div><ArrowRight size={16}/></button>
+  <button className="overview-card" onClick={()=>go('/admin/agencia')}><span className="ov-icon"><Palette size={18}/></span><div><small>AGENCIA Y COMUNICACIÓN</small>{ag?<><strong>{ag.approve} por aprobar</strong><p>{ag.open} pedidos abiertos · {ag.nuevos} nuevos por revisar</p></>:<><strong>Sin pedidos</strong><p>Las áreas piden piezas desde el portal.</p></>}</div><ArrowRight size={16}/></button>
  </div>;
 }

@@ -7,6 +7,8 @@ import Ruleta from './ruleta';
 import MerchRequest from './merch-request';
 import {MaterialLibrary} from './material';
 import AdminApp from './admin';
+import AgencyRequest from './agency-request';
+import {agencyStore} from './agency';
 
 type Profile={id:string;email:string;full_name:string;business:string}|null;
 type Ctx={session:Session|null;profile:Profile;isAdmin:boolean;ready:boolean;reloadProfile:()=>void};
@@ -36,7 +38,7 @@ export default function App(){
  let page;
  if(recovery)page=<PortalShell><RecoveryPage done={()=>{setRecovery(false);go('/');}}/></PortalShell>;
  else if(route.startsWith('/admin'))page=<AdminApp section={route.split('/')[2]||'inicio'} sub={route.split('/')[3]}/>;
- else page=<PortalShell>{route==='/ruleta'?<Ruleta/>:route==='/ingresar'?<AuthPage/>:route==='/merch'?<MerchRequest/>:route==='/material'?<MaterialLibrary/>:<PortalHome/>}</PortalShell>;
+ else page=<PortalShell>{route==='/ruleta'?<Ruleta/>:route==='/ingresar'?<AuthPage/>:route==='/merch'?<MerchRequest/>:route==='/material'?<MaterialLibrary/>:route==='/agencia'?<AgencyRequest store={agencyStore}/>:<PortalHome/>}</PortalShell>;
  return <AuthCtx.Provider value={ctx}>{page}</AuthCtx.Provider>;
 }
 

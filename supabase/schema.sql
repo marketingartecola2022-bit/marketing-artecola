@@ -412,3 +412,121 @@ drop policy if exists report_snapshots_admin_insert on public.report_snapshots;
 create policy report_snapshots_admin_insert on public.report_snapshots for insert to authenticated with check (public.is_admin());
 -- Sin update ni delete desde la plataforma: una foto equivocada solo se corrige con service role.
 revoke update, delete on public.report_snapshots from anon, authenticated;
+
+-- =====================================================================
+-- Marketing 360 · agencia interna (pedidos de piezas y comunicados)
+-- Piden: cuentas @artecola.com.pe. Producen: agentes de IA (tarea programada con service role).
+-- Aprueba: solo administradores (Jefe de Marketing). Cada cambio de estado queda en agency_events.
+-- =====================================================================
+create table if not exists public.agency_requests(
+  id uuid primary key,
+  seq bigint generated always as identity unique,
+  created_at timestamptz not null default now(),
+  requester_id uuid not null references auth.users(id),
+  requester_email text not null,
+  requester_name text not null default '',
+  area text not null,
+  type text not null check (type in ('comunicado','pieza','redes','video','pop','presentacion')),
+  brand text not null check (brand in ('Artecola (corporativo)','Afix','WP PRO')),
+  title text not null check (char_length(title) between 3 and 120),
+  detail text not null check (char_length(detail) <= 1500),
+  fields jsonb not null default '{}'::jsonb,
+  due_date date,
+  priority text not null default 'Normal' check (priority in ('Baja','Normal','Alta','Urgente')),
+  status text not null default 'Recibida' check (status in ('Recibida','Formalizada','Con el equipo IA','Por aprobar','Cambios solicitados','Entregada','Rechazada')),
+  attachments text[] not null default '{}',
+  coordinator_notes text,
+  delivered_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.agency_events(
+  id bigint generated always as identity primary key,
+  request_id uuid not null references public.agency_requests(id) on delete cascade,
+  at timestamptz not null default now(),
+  who text not null,
+  kind text not null check (kind in ('estado','comentario','nota')),
+  text text not null check (char_length(text) <= 800)
+);
+create table if not exists public.agency_drafts(
+  id bigint generated always as identity primary key,
+  request_id uuid not null references public.agency_requests(id) on delete cascade,
+  agent text not null check (agent in ('coordinador','lucia','bruno','vale','sofia')),
+  round int not null default 1,
+  title text not null,
+  content text not null,
+  created_at timestamptz not null default now(),
+  unique(request_id,agent,round)          -- reintentos de la tarea no duplican borradores
+);
+create index if not exists agency_requests_requester on public.agency_requests(requester_id,seq desc);
+create index if not exists agency_events_req on public.agency_events(request_id,at);
+create index if not exists agency_drafts_req on public.agency_drafts(request_id,round);
+alter table public.agency_requests enable row level security;
+alter table public.agency_events enable row level security;
+alter table public.agency_drafts enable row level security;
+
+-- Lectura: el solicitante ve lo suyo; el administrador ve todo. Escritura solo por las funciones de abajo.
+drop policy if exists agency_req_read on public.agency_requests;
+create policy agency_req_read on public.agency_requests for select to authenticated using (public.is_admin() or (public.is_artecola() and requester_id = auth.uid()));
+drop policy if exists agency_ev_read on public.agency_events;
+create policy agency_ev_read on public.agency_events for select to authenticated using (public.is_admin() or exists(select 1 from public.agency_requests r where r.id = request_id and r.requester_id = auth.uid()));
+-- Los borradores son internos: el solicitante solo ve la versión final, que se entrega al aprobar.
+drop policy if exists agency_dr_read on public.agency_drafts;
+create policy agency_dr_read on public.agency_drafts for select to authenticated using (public.is_admin() or exists(select 1 from public.agency_requests r where r.id = request_id and r.requester_id = auth.uid() and r.status = 'Entregada'));
+revoke insert, update, delete on public.agency_requests, public.agency_events, public.agency_drafts from anon, authenticated;
+
+create or replace function public.agency_request_create(p_id uuid,p_area text,p_type text,p_brand text,p_title text,p_detail text,p_fields jsonb,p_due date,p_priority text)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v_seq bigint; v_name text;
+begin
+  if not public.is_artecola() then raise exception 'Necesitas una cuenta @artecola.com.pe confirmada.'; end if;
+  select seq into v_seq from public.agency_requests where id = p_id and requester_id = auth.uid();
+  if found then return v_seq; end if;                                   -- reintento: mismo pedido
+  if (select count(*) from public.agency_requests where requester_id = auth.uid() and created_at > now() - interval '1 hour') >= 10
+    then raise exception 'Llegaste al límite de 10 pedidos por hora.'; end if;
+  if p_due is not null and p_due < (now() at time zone 'America/Lima')::date then raise exception 'La fecha no puede ser pasada.'; end if;
+  if jsonb_typeof(coalesce(p_fields,'{}'::jsonb)) <> 'object' or length(p_fields::text) > 4000 then raise exception 'Datos del pedido no válidos.'; end if;
+  select coalesce(nullif(full_name,''), email) into v_name from public.profiles where id = auth.uid();
+  insert into public.agency_requests(id,requester_id,requester_email,requester_name,area,type,brand,title,detail,fields,due_date,priority)
+    values(p_id,auth.uid(),public.jwt_email(),coalesce(v_name,public.jwt_email()),left(p_area,80),p_type,p_brand,trim(p_title),trim(p_detail),coalesce(p_fields,'{}'::jsonb),p_due,p_priority)
+    returning seq into v_seq;
+  insert into public.agency_events(request_id,who,kind,text) values(p_id,coalesce(v_name,public.jwt_email()),'estado','Pedido recibido');
+  return v_seq;
+end $$;
+
+create or replace function public.agency_request_comment(p_id uuid,p_text text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare r public.agency_requests;
+begin
+  select * into r from public.agency_requests where id = p_id;
+  if not found or not (public.is_admin() or r.requester_id = auth.uid()) then raise exception 'Pedido no encontrado.'; end if;
+  if r.status in ('Entregada','Rechazada') then raise exception 'El pedido ya está cerrado.'; end if;
+  if char_length(trim(p_text)) not between 1 and 600 then raise exception 'El comentario debe tener entre 1 y 600 caracteres.'; end if;
+  insert into public.agency_events(request_id,who,kind,text) values(p_id,coalesce((select nullif(full_name,'') from public.profiles where id = auth.uid()),public.jwt_email()),'comentario',trim(p_text));
+end $$;
+
+-- Solo el administrador decide. Transiciones válidas; con bloqueo de fila para evitar dobles decisiones.
+create or replace function public.agency_request_decide(p_id uuid,p_action text,p_note text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare r public.agency_requests; v_to text; v_msg text; v_note text := nullif(trim(coalesce(p_note,'')),'');
+begin
+  if not public.is_admin() then raise exception 'Solo el Jefe de Marketing aprueba pedidos.'; end if;
+  select * into r from public.agency_requests where id = p_id for update;
+  if not found then raise exception 'Pedido no encontrado.'; end if;
+  if p_action = 'formalizar' and r.status = 'Recibida' then v_to := 'Formalizada'; v_msg := 'Enviado al equipo IA';
+  elsif p_action = 'aprobar' and r.status = 'Por aprobar' then v_to := 'Entregada'; v_msg := 'Aprobado y entregado';
+  elsif p_action = 'cambios' and r.status = 'Por aprobar' then
+    if v_note is null then raise exception 'Indica qué debe cambiar el equipo.'; end if; v_to := 'Cambios solicitados'; v_msg := 'Cambios pedidos: '||left(v_note,700);
+  elsif p_action = 'rechazar' and r.status not in ('Entregada','Rechazada') then
+    if v_note is null then raise exception 'Indica el motivo del rechazo.'; end if; v_to := 'Rechazada'; v_msg := left(v_note,800);
+  else raise exception 'Esta acción ya no aplica: el pedido está en «%».', r.status; end if;
+  update public.agency_requests set status = v_to, updated_at = now(),
+    coordinator_notes = case when p_action = 'formalizar' and v_note is not null then left(v_note,800) else coordinator_notes end,
+    delivered_at = case when v_to = 'Entregada' then now() else delivered_at end
+  where id = p_id;
+  insert into public.agency_events(request_id,who,kind,text) values(p_id,'NickT.','estado',v_msg);
+  return v_to;
+end $$;
+revoke all on function public.agency_request_create(uuid,text,text,text,text,text,jsonb,date,text), public.agency_request_comment(uuid,text), public.agency_request_decide(uuid,text,text) from public, anon;
+grant execute on function public.agency_request_create(uuid,text,text,text,text,text,jsonb,date,text), public.agency_request_comment(uuid,text), public.agency_request_decide(uuid,text,text) to authenticated;
+-- La tarea programada del equipo IA (service role) toma 'Formalizada' y 'Cambios solicitados', pasa a 'Con el equipo IA',
+-- inserta en agency_drafts (ronda siguiente) y deja el pedido en 'Por aprobar' con un evento 'Borradores listos · ronda N'.
