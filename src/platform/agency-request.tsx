@@ -6,9 +6,12 @@ import {newId,fmt} from './util';
 
 const ICON:Record<string,any>={comunicado:Megaphone,pieza:ImageIcon,redes:Share2,video:Clapperboard,pop:Store,presentacion:Presentation};
 const STEPS=['Recibida','Formalizada','Equipo IA','Por aprobar','Entregada'];
+// Lo que ve quien pide: mismas etapas, en palabras de solicitante.
+const FRIENDLY_STEPS=['Recibido','En revisión','En producción','En aprobación','Entregado'];
+const FRIENDLY:Record<string,string>={'Recibida':'Recibido','Formalizada':'En revisión','Con el equipo IA':'En producción','Cambios solicitados':'En producción','Por aprobar':'En aprobación','Entregada':'Entregado','Rechazada':'No procede'};
 const D=(s:string)=>new Intl.DateTimeFormat('es-PE',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(s.slice(0,10)+'T12:00:00Z'));
-export function StatusPill({s}:{s:string}){return <span className={'status '+(s==='Entregada'?'good':s==='Rechazada'?'danger':s==='Por aprobar'||s==='Cambios solicitados'?'warning':'info')}><i/>{s}</span>;}
-export function Stepper({r}:{r:Req}){const n=STEP[r.status];return <ol className={'stepper'+(r.status==='Rechazada'?' rejected':'')}>{STEPS.map((s,i)=><li key={s} className={i<n?'done':i===n?'now':''}><i/>{i===4&&r.status==='Rechazada'?'Rechazada':s}</li>)}</ol>;}
+export function StatusPill({s,friendly}:{s:string;friendly?:boolean}){return <span className={'status '+(s==='Entregada'?'good':s==='Rechazada'?'danger':s==='Por aprobar'||s==='Cambios solicitados'?'warning':'info')}><i/>{friendly?FRIENDLY[s]||s:s}</span>;}
+export function Stepper({r,friendly}:{r:Req;friendly?:boolean}){const n=STEP[r.status],L=friendly?FRIENDLY_STEPS:STEPS;return <ol className={'stepper'+(r.status==='Rechazada'?' rejected':'')}>{L.map((s,i)=><li key={s} className={i<n?'done':i===n?'now':''}><i/>{i===4&&r.status==='Rechazada'?(friendly?'No procede':'Rechazada'):s}</li>)}</ol>;}
 
 function Inner({store}:{store:AgencyStore}){
  const {profile}=useAuth();
@@ -28,8 +31,8 @@ function Inner({store}:{store:AgencyStore}){
  {error&&<div className="error-banner" role="alert">{error}</div>}
  {view==='mine'?<section className="panel"><div className="panel-head"><div><h2>Mis pedidos</h2><p>Sigue cada pieza y deja comentarios al equipo.</p></div></div>
   <div className="order-list">{mine.map(r=><div key={r.id} className={'order'+(open===r.id?' open':'')}>
-   <button className="order-head" onClick={()=>setOpen(open===r.id?null:r.id)}><span className="order-icon">{(()=>{const I=ICON[r.type]||Sparkles;return <I size={18}/>;})()}</span><div><strong>{r.title}</strong><small>{code(r.seq)} · {typeLabel(r.type)} · pedido el {fmt(r.created_at)}</small></div><StatusPill s={r.status}/></button>
-   <Stepper r={r}/>
+   <button className="order-head" onClick={()=>setOpen(open===r.id?null:r.id)}><span className="order-icon">{(()=>{const I=ICON[r.type]||Sparkles;return <I size={18}/>;})()}</span><div><strong>{r.title}</strong><small>{code(r.seq)} · {typeLabel(r.type)} · pedido el {fmt(r.created_at)}</small></div><StatusPill s={r.status} friendly/></button>
+   <Stepper r={r} friendly/>
    {open===r.id&&<div className="order-body">
     <div className="order-meta"><span>Entrega comprometida <b>{D(deadline(r))}</b></span><span>Prioridad <b>{r.priority}</b></span><span>Marca <b>{r.brand}</b></span></div>
     {r.status==='Entregada'&&r.drafts.filter(d=>d.agent==='lucia').slice(-1).map(d=><div key={d.created_at} className="final-box"><CheckCircle2 size={18}/><div><strong>Versión aprobada</strong><pre>{d.content}</pre></div></div>)}
